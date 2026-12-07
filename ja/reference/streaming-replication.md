@@ -8,6 +8,8 @@ PGroongaは1.1.6からPostgreSQL組み込みの[WALベースのストリーミ�
 
 PGroonga 3.2.1以降とPostgreSQL 15以降を使っている場合は[WALリソースマネージャーを使ったストリーミングレプリケーション][streaming-replication-wal-resource-manager]の方がオススメです。
 
+[WALリソースマネージャーを使ったストリーミングレプリケーション][streaming-replication-wal-resource-manager]への移行方法は[`pgroonga.enable_wal`からの移行][streaming-replication-wal-resource-manager-migrate-from-enable-wal]を参照してください。
+
 PGroongaのWALは以下のようにスタンバイのサーバーへ送信されます。
 
 ```mermaid
@@ -456,3 +458,5 @@ SELECT title FROM entries WHERE title &@~ 'replication';
 [pgroonga-crash-safer]:modules/pgroonga-crash-safer.html
 
 [postgresql-shared-preload-libraries]:{{ site.postgresql_doc_base_url.ja }}/runtime-config-client.html#GUC-SHARED-PRELOAD-LIBRARIES
+
+[streaming-replication-wal-resource-manager-migrate-from-enable-wal]:streaming-replication-wal-resource-manager.html#migrate-from-enable-wal

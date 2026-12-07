@@ -476,11 +476,47 @@ You can use the old primary as a standby of the promoted standby by the followin
 
 You can also use archive recovery with `recovery.signal` such as point-in-time recovery (PITR). PGroonga indexes are recovered too. You need PGroonga 4.1.1 or later for it.
 
+## Migrate from `pgroonga.enable_wal` {#migrate-from-enable-wal}
+
+If you use [streaming replication with `pgroonga.enable_wal`][streaming-replication], you can migrate to WAL resource manager by the following steps:
+
+  1. Stop changing tables that use PGroonga indexes on primary until the last step.
+
+  2. Wait for standbys to replay all WAL. Then run [`SELECT pgroonga_wal_apply();`][pgroonga-wal-apply] in each database that uses PGroonga on standbys. It applies all PGroonga's WAL on standbys.
+
+  3. Change the configuration on standbys and restart them:
+
+     * Add `pgroonga_wal_resource_manager` to [`shared_preload_libraries` parameter][postgresql-shared-preload-libraries].
+
+     * Remove `pgroonga_standby_maintainer` and `pgroonga_wal_applier` from [`shared_preload_libraries` parameter][postgresql-shared-preload-libraries].
+
+     * Remove `pgroonga_crash_safer` from [`shared_preload_libraries` parameter][postgresql-shared-preload-libraries] with PGroonga 4.1.0 or earlier. You can keep it with PGroonga 4.1.1 or later.
+
+     * Remove `pgroonga.enable_wal = on`.
+
+  4. Change the configuration on primary and restart it:
+
+     * Add `pgroonga_wal_resource_manager` to [`shared_preload_libraries` parameter][postgresql-shared-preload-libraries].
+
+     * Add `pgroonga.enable_wal_resource_manager = on`.
+
+     * Remove `pgroonga.enable_wal = on` and `pgroonga.max_wal_size`.
+
+  5. Resume changing tables that use PGroonga indexes on primary.
+
+If you skip the step 2, PGroonga indexes on standbys may be broken. For example, searches on standbys may miss rows, or standbys may stop with an `object isn't found` error.
+
+You can also recreate standbys instead of the steps 2 and 3. Change the configuration on primary like the step 4 and recreate standbys by the steps in this document from [Flush PGroonga related data on primary](#flush-pgroonga-data-primary).
+
+If you enable WAL resource manager on primary that has PGroonga indexes and standbys without `pgroonga.enable_wal`, PGroonga indexes on standbys are broken. For example, searches on standbys miss rows, or standbys stop with an `object isn't found` error. Recreate standbys by the steps in this document from [Flush PGroonga related data on primary](#flush-pgroonga-data-primary). Or run `REINDEX` for all PGroonga indexes on primary after you enable WAL resource manager and before you change tables that use PGroonga indexes.
+
 [crash-safe]:crash-safe.html
 
 [enable-wal-resource-manager]:parameters/enable-wal-resource-manager.html
 
 [pgroonga-crash-safer]:modules/pgroonga-crash-safer.html
+
+[pgroonga-wal-apply]:functions/pgroonga-wal-apply.html
 
 [pgroonga-wal-resource-manager]:modules/pgroonga-wal-resource-manager.html
 
@@ -497,3 +533,5 @@ You can also use archive recovery with `recovery.signal` such as point-in-time r
 [postgresql-shared-preload-libraries]:{{ site.postgresql_doc_base_url.en }}/runtime-config-client.html#GUC-SHARED-PRELOAD-LIBRARIES
 
 [postgresql-wal]:{{ site.postgresql_doc_base_url.en }}/warm-standby.html
+
+[streaming-replication]:streaming-replication.html

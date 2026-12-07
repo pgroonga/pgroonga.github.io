@@ -33,7 +33,7 @@ For example:
 
 ```text
 shared_preload_libraries = 'pgroonga_crash_safer'
-pgroonga.enable_crash_safer = on
+pgroonga.enable_crash_safe = on
 ```
 
 You may need to increase [`max_worker_processes` parameter][postgresql-max-worker-processes] value. `pgroonga_crash_safer` module always runs 1 worker process. And `pgroonga_crash_safer` module runs 1 or 2 worker processes per database that uses PGroonga. For example, if you have 3 databases that use PGroonga, `pgroonga_crash_safer` module runs up to 7 worker processes:

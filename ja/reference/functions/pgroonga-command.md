@@ -237,6 +237,28 @@ SELECT jsonb_pretty(
 
 詳細は[`pgroonga_tuple_is_alive` Groonga関数](../groonga-functions/pgroonga-tuple-is-alive.html)を参照してください。
 
+## セキュリティ {#security}
+
+デフォルトではすべてのユーザーが`pgroonga_command`関数を実行できます。Groongaのコマンドは検索以外のこともできます。たとえば、任意のコードを実行できるプラグインを登録できます。
+
+マルチテナントのサービスなど、スーパーユーザーではないユーザーにPGroongaを提供する場合は、`PUBLIC`から`pgroonga_command`関数の`EXECUTE`権限を取り消してください。PGroongaをインストールしたデータベースごとに実行する必要があります。
+
+```sql
+REVOKE EXECUTE ON FUNCTION pgroonga_command(text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION pgroonga_command(text, text[]) FROM PUBLIC;
+```
+
+信頼できるロールには実行を許可できます。
+
+```sql
+GRANT EXECUTE ON FUNCTION pgroonga_command(text) TO trusted_role;
+GRANT EXECUTE ON FUNCTION pgroonga_command(text, text[]) TO trusted_role;
+```
+
+`pgroonga_command`関数の`EXECUTE`権限がなくても、PGroongaのインデックスやほかのPGroongaの関数は使えます。
+
+インデックスの`plugins`オプションを無効にする方法は[`pgroonga.enable_plugins`パラメーター][enable-plugins]も参照してください。
+
 ## 参考
 
   * [チュートリアルにある例](../../tutorial/#groonga)
@@ -248,3 +270,5 @@ SELECT jsonb_pretty(
 [table-name]:pgroonga-table-name.html
 
 [tuple-is-alive]:../groonga-functions/pgroonga-tuple-is-alive.html
+
+[enable-plugins]:../parameters/enable-plugins.html

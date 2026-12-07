@@ -751,6 +751,12 @@ msgstr "  * [`pgroonga_wal_truncate`関数][wal-truncate]"
 msgid "## Parameters"
 msgstr "## パラメーター"
 
+msgid "  * [`pgroonga.enable_plugins` parameter][enable-plugins]"
+msgstr "  * [`pgroonga.enable_plugins`パラメーター][enable-plugins]"
+
+msgid "    * Since 4.1.1."
+msgstr "    * 4.1.1で追加。"
+
 msgid ""
 "  * [`pgroonga.enable_row_level_security` parameter][enable-row-level-"
 "security]"
@@ -1100,6 +1106,7 @@ msgid "[tuple-is-alive]:groonga-functions/pgroonga-tuple-is-alive.html"
 msgstr ""
 
 msgid ""
+"[enable-plugins]:parameters/enable-plugins.html\n"
 "[enable-row-level-security]:parameters/enable-row-level-security.html\n"
 "[enable-trace-log]:parameters/enable-trace-log.html\n"
 "[enable-wal-resource-manager]:parameters/enable-wal-resource-manager.html\n"

@@ -109,6 +109,8 @@ CREATE INDEX pgroonga_content_index
 
 トークンフィルターについては[トークンフィルターのカスタマイズ方法](#custom-token-filters)を参照してください。
 
+[`pgroonga.enable_plugins`パラメーター][enable-plugins]でインデックスの`plugins`オプションを無効にできます。マルチテナントのサービスなど、スーパーユーザーではないユーザーにPGroongaを提供する場合に便利です。
+
 #### トークナイザーのカスタマイズ方法 {#custom-tokenizers}
 
 トークナイザーをカスタマイズするには`tokenizer='${トークナイザー名}'`を指定します。通常、トークナイザーをカスタマイズする必要はありません。
@@ -692,6 +694,8 @@ CREATE INDEX pgrn_index ON memos
 [semantic-search-v2]:operators/semantic-search-v2.html
 
 [highlight-html]:functions/pgroonga-highlight-html.html
+
+[enable-plugins]:parameters/enable-plugins.html
 
 [groonga-token-bigram]:http://groonga.org/ja/docs/reference/tokenizers.html#token-bigram
 

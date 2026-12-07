@@ -55,7 +55,7 @@ pgroonga.enable_wal_resource_manager = yes
 
 This section is only for primary that uses this module without [`pgroonga_crash_safer` module][pgroonga-crash-safer].
 
-PGroonga 3.2.1 to 4.1.0 write Groonga's WAL (not PostgreSQL's WAL) in this configuration. Groonga's WAL is written to `pgrn*.wal` files in the database directory. Nobody uses or removes them without [`pgroonga_crash_safer` module][pgroonga-crash-safer]. So `pgrn*.wal` files keep growing. They aren't removed even when you restart PostgreSQL.
+PGroonga 3.2.1 to 4.1.0 write Groonga's WAL (not PostgreSQL's WAL) in this configuration. Groonga's WAL is written to `pgrn*.wal` files in the database directory. Nobody uses or removes them without [`pgroonga_crash_safer` module][pgroonga-crash-safer]. So `pgrn*.wal` files keep growing. For example, they grow about 2MB per 10,000 rows. They aren't removed even when you restart PostgreSQL.
 
 PGroonga 4.1.1 or later doesn't write Groonga's WAL in this configuration. But PGroonga 4.1.1 or later doesn't remove the `pgrn*.wal` files that were written by PGroonga 4.1.0 or earlier. You need to remove them manually after you upgrade PGroonga to 4.1.1 or later. If you remove them before you upgrade, PGroonga 4.1.0 or earlier writes them again. Here are the steps to remove them:
 
@@ -69,11 +69,11 @@ For example:
 
 ```bash
 sudo -H systemctl stop postgresql
-sudo -u postgres -H find /var/lib/postgresql/18/main/base -name 'pgrn*.wal' -delete
+sudo -u postgres -H find -L /var/lib/postgresql/18/main -name 'pgrn*.wal' -delete
 sudo -H systemctl start postgresql
 ```
 
-This example assumes the default data directory of PostgreSQL 18 on Debian and Ubuntu. If you use tablespaces, you also need to remove `pgrn*.wal` files in the tablespace directories. They aren't in `base/`.
+This example assumes the default data directory of PostgreSQL 18 on Debian and Ubuntu. `-L` is for tablespaces. `pgrn*.wal` files of databases in tablespaces aren't in the data directory. `find` finds them through symbolic links in `pg_tblspc/` with `-L`.
 
 You must not remove `pgrn*.wal` files while PostgreSQL is running.
 

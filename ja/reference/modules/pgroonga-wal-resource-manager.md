@@ -55,7 +55,7 @@ pgroonga.enable_wal_resource_manager = yes
 
 このセクションは、このモジュールを[`pgroonga_crash_safer`モジュール][pgroonga-crash-safer]なしで使っているプライマリーだけが対象です。
 
-PGroonga 3.2.1から4.1.0は、この構成でGroongaのWAL（PostgreSQLのWALではありません）を書きます。GroongaのWALはデータベースディレクトリーにある`pgrn*.wal`ファイルに書かれます。[`pgroonga_crash_safer`モジュール][pgroonga-crash-safer]がないと、これらのファイルを使う人も削除する人もいません。そのため、`pgrn*.wal`ファイルは増え続けます。PostgreSQLを再起動しても削除されません。
+PGroonga 3.2.1から4.1.0は、この構成でGroongaのWAL（PostgreSQLのWALではありません）を書きます。GroongaのWALはデータベースディレクトリーにある`pgrn*.wal`ファイルに書かれます。[`pgroonga_crash_safer`モジュール][pgroonga-crash-safer]がないと、これらのファイルを使う人も削除する人もいません。そのため、`pgrn*.wal`ファイルは増え続けます。たとえば、1万行あたり約2MB増えます。PostgreSQLを再起動しても削除されません。
 
 PGroonga 4.1.1以降は、この構成ではGroongaのWALを書きません。しかし、PGroonga 4.1.1以降はPGroonga 4.1.0以前が書いた`pgrn*.wal`ファイルを削除しません。PGroongaを4.1.1以降にアップグレードした後に、手動で削除する必要があります。アップグレードする前に削除しても、PGroonga 4.1.0以前がまた書いてしまいます。削除手順は次の通りです。
 
@@ -69,11 +69,11 @@ PGroonga 4.1.1以降は、この構成ではGroongaのWALを書きません。�
 
 ```bash
 sudo -H systemctl stop postgresql
-sudo -u postgres -H find /var/lib/postgresql/18/main/base -name 'pgrn*.wal' -delete
+sudo -u postgres -H find -L /var/lib/postgresql/18/main -name 'pgrn*.wal' -delete
 sudo -H systemctl start postgresql
 ```
 
-この例はDebianとUbuntuでのPostgreSQL 18のデフォルトのデータディレクトリーを想定しています。テーブルスペースを使っている場合は、テーブルスペースのディレクトリーにある`pgrn*.wal`ファイルも削除する必要があります。それらは`base/`にはありません。
+この例はDebianとUbuntuでのPostgreSQL 18のデフォルトのデータディレクトリーを想定しています。`-L`はテーブルスペース用です。テーブルスペースにあるデータベースの`pgrn*.wal`ファイルはデータディレクトリーにはありません。`-L`を指定すると、`find`は`pg_tblspc/`にあるシンボリックリンクをたどってそれらを見つけます。
 
 PostgreSQLが動いている間は`pgrn*.wal`ファイルを削除してはいけません。
 

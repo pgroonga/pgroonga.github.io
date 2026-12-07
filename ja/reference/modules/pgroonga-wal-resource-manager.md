@@ -41,11 +41,13 @@ pgroonga.enable_wal_resource_manager = yes
 
   * このモジュールの利点であるWALサイズが増加し続けなくなる効果がなくなります
 
-* このモジュールを有効にした場合、スタンバイで[crash-safer][pgroonga-crash-safer]を有効にしないでください
+* このモジュールを有効にした場合、PGroonga 4.1.0以前ではスタンバイで[crash-safer][pgroonga-crash-safer]を有効にしないでください
 
   * スタンバイではこのモジュールがリカバリーするためです
 
   * プライマリーではリカバリーしないので、プライマリーでクラッシュセーフにしたい場合は[crash-safer][pgroonga-crash-safer]を有効にする必要があります
+
+  * PGroonga 4.1.1以降ではスタンバイで[crash-safer][pgroonga-crash-safer]を有効にできます。昇格後に動き始めます。詳細は[スタンバイの昇格][streaming-replication-wal-resource-manager-promote]を参照してください。
 
 * PGroonga 4.1.0以前のプライマリーでこのモジュールを[crash-safer][pgroonga-crash-safer]なしで使っていた場合、プライマリーにGroongaのWALファイルが残っています
 
@@ -112,3 +114,5 @@ PostgreSQLが動いている間は`pgrn*.wal`ファイルを削除してはい�
 [postgresql-shared-preload-libraries]:{{ site.postgresql_doc_base_url.ja }}/runtime-config-client.html#GUC-SHARED-PRELOAD-LIBRARIES
 
 [streaming-replication-wal-resource-manager]:../streaming-replication-wal-resource-manager.html
+
+[streaming-replication-wal-resource-manager-promote]:../streaming-replication-wal-resource-manager.html#promote

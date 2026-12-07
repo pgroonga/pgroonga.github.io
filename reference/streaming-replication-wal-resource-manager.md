@@ -365,7 +365,7 @@ Add the following modules to [`shared_preload_libraries` parameter][postgresql-s
 
   * [`pgroonga_wal_resource_manager` module][pgroonga-wal-resource-manager]
 
-NOTE: In standby, `pgroonga_crash_safer` is not needed. [`pgroonga_wal_resource_manager` module][pgroonga-wal-resource-manager] has crash recovery feature too.
+NOTE: In standby, `pgroonga_crash_safer` is not needed. [`pgroonga_wal_resource_manager` module][pgroonga-wal-resource-manager] has crash recovery feature too. But you can use the same configuration as primary since 4.1.1. It's useful when you promote a standby. See [Promote a standby](#promote) for details.
 
 Standbys:
 
@@ -437,6 +437,45 @@ SELECT title FROM entries WHERE title &@~ 'replication';
 -- (2 rows)
 ```
 
+## Promote a standby {#promote}
+
+You can promote a standby by `pg_ctl promote` or `pg_promote()` as usual. You don't need any PGroonga specific step. PGroonga indexes on the standby are already up to date because [`pgroonga_wal_resource_manager` module][pgroonga-wal-resource-manager] applies PGroonga's WAL on the standby.
+
+Connections established before promotion are kept and can change tables that use PGroonga indexes after promotion.
+
+The promoted standby works as a primary. If you want to use [crash safe][crash-safe] on it, use the same configuration as primary on standbys. You need PGroonga 4.1.1 or later for it. [`pgroonga_crash_safer` module][pgroonga-crash-safer] does nothing while [`pgroonga_wal_resource_manager` module][pgroonga-wal-resource-manager] applies PGroonga's WAL on the standby. It starts working after promotion.
+
+Standbys:
+
+`/etc/postgresql/16/main/postgresql.conf`:
+
+```conf
+shared_preload_libraries = 'pgroonga_wal_resource_manager,pgroonga_crash_safer'
+```
+
+`/etc/postgresql/16/main/conf.d/pgroonga.conf`:
+
+```conf
+pgroonga.enable_wal_resource_manager = on
+pgroonga.enable_crash_safe = on
+```
+
+## Use the old primary as a standby {#rejoin}
+
+You can use the old primary as a standby of the promoted standby by the following ways:
+
+  * Recreate it by the steps in this document such as `pg_basebackup`.
+
+  * Use [`pg_rewind`][postgresql-pg-rewind] and start it with `standby.signal`.
+
+    * You need PGroonga 4.1.1 or later for it. `pg_rewind` fails when the old primary has PGroonga's WAL written by PGroonga 4.1.0 or earlier after the last common checkpoint. It fails even if you upgrade PGroonga to 4.1.1 or later. In the case, recreate it.
+
+  * Start it with `standby.signal` without `pg_rewind`, if the promoted standby received all WAL of the old primary before promotion. For example, the old primary crashed after the standby received all its WAL.
+
+    * You need PGroonga 4.1.1 or later for it.
+
+You can also use archive recovery with `recovery.signal` such as point-in-time recovery (PITR). PGroonga indexes are recovered too. You need PGroonga 4.1.1 or later for it.
+
 [crash-safe]:crash-safe.html
 
 [enable-wal-resource-manager]:parameters/enable-wal-resource-manager.html
@@ -448,6 +487,8 @@ SELECT title FROM entries WHERE title &@~ 'replication';
 [pgroonga-wal-resource-manager-groonga-wal-files]:modules/pgroonga-wal-resource-manager.html#groonga-wal-files-in-primary-without-crash-safer
 
 [postgresql-custom-wal-resource-managers]:{{ site.postgresql_doc_base_url.en }}/custom-rmgr.html
+
+[postgresql-pg-rewind]:{{ site.postgresql_doc_base_url.en }}/app-pgrewind.html
 
 [postgresql-replication]:{{ site.postgresql_doc_base_url.en }}/runtime-config-replication.html
 

@@ -5,6 +5,226 @@ upper_level: ../
 
 # News
 
+## 4.1.1: 2026-12-10 {#version-4-1-1}
+
+### Improvements
+
+#### Added support for PostgreSQL 19
+
+PGroonga now works with PostgreSQL 19.
+We now provide packages for PostgreSQL 19 for the following platforms:
+
+  * Debian GNU/Linux trixie (amd64/arm64): `postgresql-19-pgdg-pgroonga`
+  * Ubuntu jammy, noble and resolute (amd64/arm64): `postgresql-19-pgdg-pgroonga`
+  * AlmaLinux 9 and 10: `postgresql19-pgdg-pgroonga`
+
+Please install them with these package names.
+Note that the PostgreSQL 19 packages are PGDG packages only.
+PostgreSQL 19 isn't packaged in the Debian and Ubuntu official repositories yet.
+
+#### Added `pgroonga.enable_plugins` parameter
+
+[GH-1048](https://github.com/pgroonga/pgroonga/issues/1048)[Reported by touhoku-japan]
+
+`pgroonga.enable_plugins` is a new boolean parameter that controls whether the `plugins` index option can be used.
+Because Groonga plugins can execute arbitrary code, administrators of multi-tenant services can prevent non-superusers from using the `plugins` index option with this parameter.
+
+It's `on` by default for backward compatibility.
+If it's `off`, `CREATE INDEX ... WITH (plugins = '...')` and `ALTER INDEX ... SET (plugins = '...')` report an error.
+Only superusers can change it because it's a `PGC_SUSET` parameter.
+Existing indexes that use the `plugins` option still work and can be rebuilt by `REINDEX` even when it's `off`.
+
+Note that this parameter doesn't restrict `pgroonga_command('plugin_register ...')`.
+To restrict it, administrators should `REVOKE EXECUTE` on `pgroonga_command()`.
+
+#### Supported using `pgroonga_crash_safer` on standby with `pgroonga_wal_resource_manager`
+
+Previously, using `pgroonga_crash_safer` on standby with `pgroonga_wal_resource_manager` wasn't expected.
+Because of this, you needed to change the configuration file values between primary and standby.
+
+With this change, using `pgroonga_crash_safer` on standby with `pgroonga_wal_resource_manager` doesn't cause a problem anymore, so both primary and standby can use the same configuration like the following:
+
+```text
+shared_preload_libraries = 'pgroonga_wal_resource_manager,pgroonga_crash_safer'
+pgroonga.enable_wal_resource_manager = on
+pgroonga.enable_crash_safe = on
+```
+
+#### Supported `pg_rewind` with `pgroonga_wal_resource_manager`
+
+Previously, when PGroonga indexes were updated after the last common checkpoint, `pg_rewind` failed with the following error:
+
+```text
+pg_rewind: error: WAL record modifies a relation, but record type is not recognized: lsn: 0/30333F0, rmid: 138, rmgr: custom, info: 11
+```
+
+Since this release, `pg_rewind` succeeds even when PGroonga indexes are updated after the last common checkpoint.
+
+#### Used non-zero costs for plain B-tree comparison conditions
+
+Previously, PostgreSQL always estimated zero costs for a PGroonga index.
+Because of this, a PGroonga index was always preferred over a plain B-tree index such as a primary key index for queries that use only comparison operators such as `WHERE id = $1` and `WHERE id IN (...)` in a generic plan.
+
+Since this release, PGroonga uses non-zero costs and PostgreSQL's statistics when an index path has only B-tree compatible operators (`<`, `<=`, `=`, `>=`, `>`).
+For PGroonga specific operators such as `&@~`, it returns zero costs as before.
+
+```sql
+PREPARE pk_lookup(bigint) AS SELECT * FROM items WHERE id = $1;
+SET plan_cache_mode = force_generic_plan;
+EXPLAIN EXECUTE pk_lookup(6);
+-- Before: Index Scan using items_pgroonga_idx
+-- After:  Index Scan using items_pkey
+```
+
+Because of this, queries that don't need PGroonga, such as primary key lookups, aren't forced to use a PGroonga index anymore.
+
+#### Loaded language model libraries lazily
+
+PGroonga no longer initializes llama.cpp and loads all ggml backends in `_PG_init()`.
+It opens language model loaders only when they're needed: when `pgroonga_language_model_vectorize()` runs, when validating the `model` index option and when resolving options for semantic search.
+This makes `LOAD 'pgroonga'` in a new connection faster:
+
+| Groonga                   | Before          | After           |
+| ------------------------- | --------------- | --------------- |
+| Bundled llama.cpp (main)  | 16.1ms - 16.6ms | 10.3ms - 10.6ms |
+| System llama.cpp (Debian) | 37.1ms - 37.5ms | 28.5ms - 28.9ms |
+
+#### Replayed PGroonga's WAL faster on standby with `pgroonga_wal_resource_manager`
+
+Previously, the startup process flushed the whole opened Groonga database with locks after replaying each WAL record.
+This was slow because many objects were synced and locked objects were synced twice.
+
+Only the startup process changes Groonga's database during recovery.
+So flushing without a lock is safe and only the changed table and its dependent objects (columns, index columns and lexicons) need to be flushed.
+
+Here is a benchmark result on ext4 (NVMe).
+It's the time to replay `INSERT` records on standby.
+Each inserted row creates a WAL record for each index.
+Time is the average of 2 runs:
+
+| Rows   | Indexes |  Before |  After |
+| -----: | ------: | ------: | -----: |
+| 10,000 |       1 |   86.5s |  40.7s |
+|  4,000 |       5 |  276.1s |  78.1s |
+
+### Fixes
+
+#### Fixed a bug that PGroonga operations may not return responses just after PostgreSQL starts
+
+Users who don't use `pgroonga_crash_safer` aren't affected by this problem.
+
+Just after PostgreSQL starts, if multiple connections use the same database, clients might not get responses.
+Note that operations that don't use PGroonga work as before.
+
+#### Fixed a bug that `pgroonga_crash_safer` doesn't start a flush process for a database created after `DROP DATABASE`
+
+In a database created after `DROP DATABASE`, operations that use PGroonga might not return until PostgreSQL was restarted.
+Note that operations that don't use PGroonga worked as before.
+
+#### Fixed a bug that the first PGroonga use may fail just after PostgreSQL starts
+
+Users who don't use `pgroonga_crash_safer` aren't affected by this problem.
+
+PostgreSQL starts the main process of `pgroonga_crash_safer` and starts accepting connections at the same time.
+A backend failed when it used PGroonga before the main process registers its PID:
+
+```text
+ERROR:  pgroonga: pgroonga_crash_safer process doesn't exist: shared_preload_libraries may not include pgroonga_crash_safer
+```
+
+It happened on both of normal startup and restart after a crash.
+It happened only during a short time window while the main process was starting up.
+A new attempt after the main process started up succeeded.
+
+#### Fixed a bug that a connection waits for a flush process forever when `pgroonga_crash_safer` cannot start a flush process
+
+`pgroonga_crash_safer` starts a flush process as a background worker for each PGroonga enabled database.
+If `max_worker_processes` is too small, there is no background worker slot for the flush process and it can't be started.
+Because the failure was ignored, connections using PGroonga waited forever without any error or warning.
+
+The main process reports a warning when it fails to start a flush process now:
+
+```text
+WARNING:  pgroonga: crash-safer: failed to start a flush process: 16926/1663
+HINT:  You may need to increase max_worker_processes.
+```
+
+When the failure is recorded, a connection waiting for the flush process reports an error instead of waiting forever:
+
+```text
+ERROR: pgroonga: pgroonga_crash_safer failed to start a flush process
+HINT:  You may need to increase max_worker_processes.
+```
+
+A new connection succeeds after a background worker slot is freed.
+
+#### Fixed a bug that an interrupted reindex by `pgroonga_crash_safer` isn't done again
+
+If PostgreSQL was stopped by a crash or `pg_ctl stop -m immediate` while `pgroonga_crash_safer` was rebuilding PGroonga indexes, searches failed with an "object isn't found" error after the next start.
+An interrupted rebuild is done again on the next start now.
+
+#### Fixed a bug that `pgroonga_crash_safer` tries to reindex on standby
+
+Users who don't use `pgroonga_crash_safer` and `pgroonga.enable_wal` on standby aren't affected by this problem.
+
+On a standby with `pgroonga.enable_wal`, `pgroonga_crash_safer` was trying to rebuild all PGroonga indexes when it failed to open Groonga's database.
+But the rebuild always failed on standby:
+
+```text
+ERROR:  cannot execute REINDEX during recovery
+```
+
+Even when the rebuild failed, `pgroonga_crash_safer` logged "reindexed".
+
+Applying PGroonga's WAL is enough to recover Groonga's database on standby.
+Rebuilding indexes isn't needed and can't be done on standby. So we stopped doing it.
+
+#### Fixed a bug that Groonga's WAL keeps growing when using `pgroonga_wal_resource_manager`
+
+It happened for a database that starts using PGroonga after server start when `pgroonga.enable_wal_resource_manager` is enabled.
+Groonga's WAL for the database kept growing.
+And PGroonga indexes that didn't need to be rebuilt were always rebuilt on the next PostgreSQL restart.
+
+#### Fixed a bug that `pgroonga_wal_resource_manager` writes Groonga's WAL on primary when only `pgroonga_wal_resource_manager` is enabled
+
+When only `pgroonga.enable_wal_resource_manager` is enabled and `pgroonga.enable_crash_safe` is disabled, nobody flushes and removes `pgrn*.wal`, so `pgrn*.wal` kept growing.
+
+Note that existing stale `pgrn*.wal` files aren't removed by this fix.
+Stop PostgreSQL normally and remove them before enabling `pgroonga_crash_safer`.
+
+#### Fixed a bug that PGroonga's WAL records aren't applied on archive recovery
+
+On archive recovery such as PITR with `recovery.signal`, changes after the base backup weren't applied to PGroonga indexes.
+For example, a PGroonga index created after the base backup wasn't usable and searches failed with an "object isn't found" error.
+We also fixed a crash of the startup process when a crashed primary is started with `standby.signal`.
+
+#### Fixed a bug that `pgroonga_standby_maintainer` may not terminate on `SIGTERM`
+
+The standby server couldn't shut down correctly.
+
+#### Fixed a bug that `pgroonga_wal_resource_manager` doesn't finalize Groonga when a standby is stopped
+
+The startup process exited without closing Groonga's database. So Groonga's database was left in an abnormally terminated state.
+
+#### Fixed a bug that a fast shutdown waits for the end of reindexing by `pgroonga_crash_safer`
+
+A fast shutdown (`pg_ctl stop -m fast`) was waiting for the end of reindexing by `pgroonga_crash_safer`.
+For example, it took 3.1s to stop while reindexing 4 tables that have 200,000 records each.
+It interrupts the reindexing now.
+The same stop took 70ms.
+
+#### [macOS] Fixed a bug that PGroonga may crash when using `pgroonga_crash_safer` related features
+
+PGroonga could crash because a symbol resolution issue on macOS made PGroonga call wrong functions.
+
+#### Fixed a bug that `pgroonga_query_extract_keywords()` may read garbage after the index name
+
+It might have read beyond the end of the index name argument, so the index name might have been broken.
+
+### Thanks
+
+- touhoku-japan
+
 ## 4.1.0: 2026-10-09 {#version-4-1-0}
 
 ### Improvements

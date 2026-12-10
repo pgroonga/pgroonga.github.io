@@ -137,7 +137,7 @@ A backend failed when it used PGroonga before the main process registers its PID
 ERROR:  pgroonga: pgroonga_crash_safer process doesn't exist: shared_preload_libraries may not include pgroonga_crash_safer
 ```
 
-It happened on both of normal startup and restart after a crash.
+It happened during both normal startup and a restart after a crash.
 It happened only during a short time window while the main process was starting up.
 A new attempt after the main process started up succeeded.
 
@@ -201,7 +201,7 @@ The same stop took 70ms.
 
 #### [macOS] Fixed a bug that PGroonga may crash when using `pgroonga_crash_safer` related features
 
-PGroonga could crash because a symbol resolution issue on macOS made PGroonga call wrong functions.
+PGroonga could crash because a symbol resolution issue on macOS made PGroonga call the wrong functions.
 
 #### Fixed a bug that `pgroonga_query_extract_keywords()` may read garbage after the index name
 

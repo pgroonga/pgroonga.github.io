@@ -33,7 +33,7 @@ upper_level: ../
 
 ```text
 shared_preload_libraries = 'pgroonga_crash_safer'
-pgroonga.enable_crash_safer = on
+pgroonga.enable_crash_safe = on
 ```
 
 [`max_worker_processes`パラメーター][postgresql-max-worker-processes]の値を増やさないといけないかもしれません。`pgroonga_crash_safer`モジュールは常に1つワーカープロセスを実行します。さらに、`pgroonga_crash_safer`モジュールはPGroongaを使っているデータベースごとに1つあるいは2つワーカープロセスを実行します。たとえば、もしPGroongaを使っているデータベースが3つあった場合は、`pgroonga_crash_safer`モジュールは最大で7ワーカープロセスを実行します。

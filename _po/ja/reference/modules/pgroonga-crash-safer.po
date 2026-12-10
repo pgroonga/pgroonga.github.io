@@ -95,7 +95,7 @@ msgstr "例："
 msgid ""
 "```text\n"
 "shared_preload_libraries = 'pgroonga_crash_safer'\n"
-"pgroonga.enable_crash_safer = on\n"
+"pgroonga.enable_crash_safe = on\n"
 "```"
 msgstr ""
 

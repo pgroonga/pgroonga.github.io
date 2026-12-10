@@ -53,6 +53,8 @@ pg_rewind: error: WAL record modifies a relation, but record type is not recogni
 
 #### B-tree互換の比較条件で0ではないコストを使うように改善
 
+[GH-1053](https://github.com/pgroonga/pgroonga/pull/1053)[Kuniharu AKAHANEさんの修正]
+
 以前は、PostgreSQLはPGroongaインデックスのコストを常に0として見積もっていました。そのため、generic planで `WHERE id = $1` や `WHERE id IN (...)` のように比較演算子だけを使うクエリでは、主キーのようなB-treeインデックスよりも常にPGroongaインデックスが優先されていました。
 
 このリリースから、インデックスパスがB-tree互換の演算子（`<`、`<=`、`=`、`>=`、`>`）だけを含む場合は非ゼロのコストとPostgreSQLの統計情報を使うようになりました。`&@~` のようなPGroonga固有の演算子は今まで通りコスト0を返します。
@@ -91,15 +93,17 @@ ext4（NVMe）でのベンチマーク結果を次に示します。スタンバ
 
 ### 修正
 
-#### PostgreSQL起動直後にPGroongaを使う操作が応答しなくなることがある問題を修正
+#### `pgroonga_crash_safer` を使うとPGroongaを使う操作が応答しなくなることがある問題を修正
 
-この問題は、`pgroonga_crash_safer` を使っていないユーザーは影響を受けません。
+PGroongaを使う操作がフラッシュプロセスを無限に待ち続け、クライアントに応答が返らないことがありました。発生したのは次の場合です:
 
-PostgreSQLの起動直後に、同じデータベースで複数の接続があると、クライアントに応答が返らないことがあります。なお、PGroongaを使用しない操作はそのまま動作します。
+  * PostgreSQLの起動直後やデータベースを作成した直後のように、まだフラッシュプロセスがないデータベースで複数の接続が同時にPGroongaを使った
+  * `DROP DATABASE` の後に作成したデータベースでPGroongaを使った
+  * `max_worker_processes` が小さすぎてフラッシュプロセスを起動できなかった
 
-#### `DROP DATABASE` の後に作成したデータベースで `pgroonga_crash_safer` がフラッシュプロセスを開始しない問題を修正
+最初の2つはフラッシュプロセスが正しく起動されるようになりました。最後の場合は、無限に待つ代わりに失敗が報告されるようになりました。
 
-`DROP DATABASE` の後に作成したデータベースでは、PostgreSQLを再起動するまで、PGroongaを使う操作の応答が返らないことがありました。なお、PGroongaを使用しない操作はそのまま動作します。
+最後のケースでは、バックグラウンドワーカーのスロットが空くと新しい接続は成功します。なお、これらの問題はPGroongaを使用しない操作では発生しません。
 
 #### PostgreSQL起動直後の最初のPGroongaの利用が失敗することがある問題を修正
 
@@ -113,33 +117,11 @@ ERROR:  pgroonga: pgroonga_crash_safer process doesn't exist: shared_preload_lib
 
 これは、通常の起動時およびクラッシュ後の再起動時の両方で発生していました。ただし、メインプロセスが起動中のごく短い期間のみ発生するもので、メインプロセスの起動が完了したあとにPGroongaを再び使えば成功していました。
 
-#### `pgroonga_crash_safer` がフラッシュプロセスを開始できないときに接続がフラッシュプロセスを無限に待ち続ける問題を修正
-
-`pgroonga_crash_safer` はPGroongaを有効にしているデータベースごとにバックグラウンドワーカーとしてフラッシュプロセスを起動します。`max_worker_processes` が小さすぎると、フラッシュプロセス用のバックグラウンドワーカーを確保できず、フラッシュプロセスを起動できません。この失敗が無視されていたため、PGroongaを使う接続はエラーも警告も出されないまま無限に待ち続けていました。
-
-メインプロセスはフラッシュプロセスの起動に失敗した場合に警告を報告するようになりました。
-
-```text
-WARNING:  pgroonga: crash-safer: failed to start a flush process: 16926/1663
-HINT:  You may need to increase max_worker_processes.
-```
-
-失敗が記録されている場合、フラッシュプロセスを待っている接続は無限に待つ代わりにエラーを報告します：
-
-```text
-ERROR: pgroonga: pgroonga_crash_safer failed to start a flush process
-HINT:  You may need to increase max_worker_processes.
-```
-
-バックグラウンドワーカーのスロットが空くと新しい接続は成功します。
-
 #### `pgroonga_crash_safer` により中断されたREINDEXが再実行されない問題を修正
 
 `pgroonga_crash_safer` がPGroongaのインデックスを再構築している最中に、クラッシュまたは `pg_ctl stop -m immediate` でPostgreSQLが停止すると、次回起動後に検索が"object isn't found"エラーで失敗していました。中断された再構築は、次回起動時に再度実行されるようになりました。
 
 #### `pgroonga_crash_safer` がスタンバイサーバーでREINDEXを試す問題を修正
-
-この問題は、スタンバイサーバーで `pgroonga_crash_safer` と `pgroonga.enable_wal` を使っていないユーザーは影響を受けません。
 
 `pgroonga.enable_wal` が有効なスタンバイサーバーで、`pgroonga_crash_safer` はGroongaのデータベースを開けないときにすべてのPGroongaのインデックスを再構築しようとしていました。しかし、スタンバイサーバーではこの再構築は常に失敗していました:
 
@@ -151,17 +133,18 @@ ERROR:  cannot execute REINDEX during recovery
 
 スタンバイサーバーでは、PGroongaのWALを適用することでGroongaのデータベースを復旧できるため、インデックスの再構築は不要ですし、スタンバイでは再構築を実行できないため、これをやめました。
 
-#### `pgroonga_wal_resource_manager` を使うとGroongaのWALが増え続ける問題を修正
+#### GroongaのWALが増え続ける問題を修正
 
-`pgroonga.enable_wal_resource_manager` が有効なときにサーバー起動後にPGroongaを使い始めたデータベースで発生していました。そのデータベースのGroongaのWALは増え続け、PostgreSQLの次回再起動時には不要なはずのPGroongaのインデックスの再構築が必ず発生していました。
+GroongaのWAL（`pgrn*.wal`）は減らずに増え続けていました。発生したのは次の場合です:
 
-#### `pgroonga_wal_resource_manager`だけが有効な場合に `pgroonga_wal_resource_manager` がprimaryでGroongaのWALを書き込む問題を修正
+  * `pgroonga_crash_safer` と `pgroonga.enable_wal_resource_manager` を使っているとき、サーバー起動後にPGroongaを使い始めたデータベースで発生した。この場合は、PostgreSQLの次回再起動時に不要なはずのPGroongaのインデックスの再構築も必ず発生した
+  * `pgroonga.enable_wal_resource_manager` が有効で `pgroonga.enable_crash_safe` が無効なとき、`pgrn*.wal` をフラッシュして削除するものが存在しなかった
 
-`pgroonga.enable_wal_resource_manager` だけが有効で `pgroonga.enable_crash_safe` が無効な場合、`pgrn*.wal` をフラッシュして削除するものが存在しないため `pgrn*.wal` は増え続けていました。
-
-すでに存在している古い `pgrn*.wal` ファイルはこの修正では削除されません。`pgroonga_crash_safer` を有効にする前にPostgreSQLを正常に停止してこれらを削除してください。
+どちらも `pgrn*.wal` をフラッシュして削除するようにしました。なお、すでに存在している古い `pgrn*.wal` ファイルはこの修正では削除されません。`pgroonga_crash_safer` を有効にする前にPostgreSQLを正常に停止してこれらを削除してください。
 
 #### アーカイブログリカバリでPGroongaのWALレコードが適用されない問題を修正
+
+この問題は、`pgroonga_wal_resource_manager` を使っていないユーザーは影響を受けません。
 
 `recovery.signal` を使ったPITRのようなアーカイブログリカバリではベースバックアップ以降の変更がPGroongaのインデックスに適用されませんでした。たとえばベースバックアップの後に作成したPGroongaのインデックスは使えず、検索が"object isn't found"エラーで失敗していました。クラッシュしたprimaryを `standby.signal` で起動したときにstartupプロセスでクラッシュする問題も合わせて修正しました。
 
@@ -186,6 +169,8 @@ macOSではシンボル解決の問題によりPGroongaが誤った関数を呼�
 インデックス名の引数の末尾を超えて読み取り、インデックス名が壊れることがありました。
 
 ### 感謝
+
+- Kuniharu AKAHANEさん
 
 - touhoku-japanさん
 

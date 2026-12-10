@@ -237,6 +237,28 @@ You need to take care about invalid tuples when you use [`select` Groonga comman
 
 See [`pgroonga_tuple_is_alive` Groonga function](../groonga-functions/pgroonga-tuple-is-alive.html) for details.
 
+## Security {#security}
+
+All users can execute `pgroonga_command` function by default. Groonga commands can do more than searching. For example, they can register plugins that can execute arbitrary code.
+
+If you provide PGroonga to non-superusers, such as a multi-tenant service, revoke `EXECUTE` privilege of `pgroonga_command` function from `PUBLIC`. You need to do it in each database that has PGroonga:
+
+```sql
+REVOKE EXECUTE ON FUNCTION pgroonga_command(text) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION pgroonga_command(text, text[]) FROM PUBLIC;
+```
+
+You can still allow trusted roles to execute it:
+
+```sql
+GRANT EXECUTE ON FUNCTION pgroonga_command(text) TO trusted_role;
+GRANT EXECUTE ON FUNCTION pgroonga_command(text, text[]) TO trusted_role;
+```
+
+PGroonga indexes and other PGroonga functions work without `EXECUTE` privilege of `pgroonga_command` function.
+
+See also [`pgroonga.enable_plugins` parameter][enable-plugins] to disable the `plugins` index option.
+
 ## See also
 
   * [Examples in tutorial](../../tutorial/#groonga)
@@ -248,3 +270,5 @@ See [`pgroonga_tuple_is_alive` Groonga function](../groonga-functions/pgroonga-t
 [table-name]:pgroonga-table-name.html
 
 [tuple-is-alive]:../groonga-functions/pgroonga-tuple-is-alive.html
+
+[enable-plugins]:../parameters/enable-plugins.html

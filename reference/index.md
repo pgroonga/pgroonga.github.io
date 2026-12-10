@@ -601,6 +601,10 @@ Use [`pgroonga_jsonb_ops_v2` operator class](#text-jsonb-ops-v2) instead.
 
 ## Parameters
 
+  * [`pgroonga.enable_plugins` parameter][enable-plugins]
+
+    * Since 4.1.1.
+
   * [`pgroonga.enable_row_level_security` parameter][enable-row-level-security]
 
     * Since 3.1.6.
@@ -808,6 +812,7 @@ But you need to tune PGroonga in some cases such as a case that you need to hand
 
 [tuple-is-alive]:groonga-functions/pgroonga-tuple-is-alive.html
 
+[enable-plugins]:parameters/enable-plugins.html
 [enable-row-level-security]:parameters/enable-row-level-security.html
 [enable-trace-log]:parameters/enable-trace-log.html
 [enable-wal-resource-manager]:parameters/enable-wal-resource-manager.html

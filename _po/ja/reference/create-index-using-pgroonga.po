@@ -271,6 +271,15 @@ msgstr ""
 "トークンフィルターについては[トークンフィルターのカスタマイズ方法](#custom-"
 "token-filters)を参照してください。"
 
+msgid ""
+"You can disable the `plugins` index option by [`pgroonga.enable_plugins` "
+"parameter][enable-plugins]. It's useful when you provide PGroonga to non-"
+"superusers such as a multi-tenant service."
+msgstr ""
+"[`pgroonga.enable_plugins`パラメーター][enable-plugins]でインデックスの"
+"`plugins`オプションを無効にできます。マルチテナントのサービスなど、スーパー"
+"ユーザーではないユーザーにPGroongaを提供する場合に便利です。"
+
 msgid "#### How to customize tokenizer {#custom-tokenizer}"
 msgstr "#### トークナイザーのカスタマイズ方法 {#custom-tokenizers}"
 
@@ -1251,6 +1260,9 @@ msgid "[semantic-search-v2]:operators/semantic-search-v2.html"
 msgstr ""
 
 msgid "[highlight-html]:functions/pgroonga-highlight-html.html"
+msgstr ""
+
+msgid "[enable-plugins]:parameters/enable-plugins.html"
 msgstr ""
 
 msgid ""

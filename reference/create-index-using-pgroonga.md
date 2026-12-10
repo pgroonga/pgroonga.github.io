@@ -108,6 +108,8 @@ CREATE INDEX pgroonga_content_index
 
 See [How to customize token filters](#custom-token-filters) for token filters details.
 
+You can disable the `plugins` index option by [`pgroonga.enable_plugins` parameter][enable-plugins]. It's useful when you provide PGroonga to non-superusers such as a multi-tenant service.
+
 #### How to customize tokenizer {#custom-tokenizer}
 
 Specify `tokenizer='${TOKENIZER_NAME}'` for customizing tokenizer. Normally, you don't need to customize tokenizer.
@@ -691,6 +693,8 @@ You can perform semantic searches using [`&@*` operator][semantic-search-v2].
 [semantic-search-v2]:operators/semantic-search-v2.html
 
 [highlight-html]:functions/pgroonga-highlight-html.html
+
+[enable-plugins]:parameters/enable-plugins.html
 
 [groonga-token-bigram]:http://groonga.org/docs/reference/tokenizers.html#token-bigram
 

@@ -603,6 +603,10 @@ PGroongaは`pgroonga`スキーマに関数・演算子・演算子クラスな�
 
 ## パラメーター
 
+  * [`pgroonga.enable_plugins`パラメーター][enable-plugins]
+
+    * 4.1.1で追加。
+
   * [`pgroonga.enable_row_level_security`パラメーター][enable-row-level-security]
 
     * 3.1.6で追加。
@@ -810,6 +814,7 @@ PGroongaは`pgroonga`スキーマに関数・演算子・演算子クラスな�
 
 [tuple-is-alive]:groonga-functions/pgroonga-tuple-is-alive.html
 
+[enable-plugins]:parameters/enable-plugins.html
 [enable-row-level-security]:parameters/enable-row-level-security.html
 [enable-trace-log]:parameters/enable-trace-log.html
 [enable-wal-resource-manager]:parameters/enable-wal-resource-manager.html

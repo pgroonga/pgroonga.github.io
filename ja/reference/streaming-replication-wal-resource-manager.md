@@ -365,7 +365,7 @@ Password: (passw0rd)
 
   * [`pgroonga_wal_resource_manager`モジュール][pgroonga-wal-resource-manager]
 
-注意: スタンバイでは`pgroonga_crash_safer`は必要ありません。[`pgroonga_wal_resource_manager`モジュール][pgroonga-wal-resource-manager]はクラッシュリカバリーもできます。
+注意: スタンバイでは`pgroonga_crash_safer`は必要ありません。[`pgroonga_wal_resource_manager`モジュール][pgroonga-wal-resource-manager]はクラッシュリカバリーもできます。ただし、4.1.1以降ではプライマリーと同じ設定を使えます。スタンバイを昇格するときに便利です。詳細は[スタンバイの昇格](#promote)を参照してください。
 
 スタンバイ：
 
@@ -437,6 +437,45 @@ SELECT title FROM entries WHERE title &@~ 'replication';
 -- (2 rows)
 ```
 
+## スタンバイの昇格 {#promote}
+
+通常どおり`pg_ctl promote`または`pg_promote()`でスタンバイを昇格できます。PGroonga固有の手順は必要ありません。[`pgroonga_wal_resource_manager`モジュール][pgroonga-wal-resource-manager]がスタンバイでPGroongaのWALを適用しているので、スタンバイのPGroongaのインデックスはすでに最新です。
+
+昇格前に確立した接続はそのまま使え、昇格後はPGroongaのインデックスを使っているテーブルを変更できます。
+
+昇格したスタンバイはプライマリーとして動きます。昇格したスタンバイで[クラッシュセーフ][crash-safe]を使いたい場合は、スタンバイでもプライマリーと同じ設定を使ってください。これにはPGroonga 4.1.1以降が必要です。[`pgroonga_crash_safer`モジュール][pgroonga-crash-safer]は、[`pgroonga_wal_resource_manager`モジュール][pgroonga-wal-resource-manager]がスタンバイでPGroongaのWALを適用している間は何もしません。昇格後に動き始めます。
+
+スタンバイ：
+
+`/etc/postgresql/16/main/postgresql.conf`:
+
+```conf
+shared_preload_libraries = 'pgroonga_wal_resource_manager,pgroonga_crash_safer'
+```
+
+`/etc/postgresql/16/main/conf.d/pgroonga.conf`:
+
+```conf
+pgroonga.enable_wal_resource_manager = on
+pgroonga.enable_crash_safe = on
+```
+
+## 古いプライマリーをスタンバイとして使う {#rejoin}
+
+次の方法で、古いプライマリーを昇格したスタンバイのスタンバイとして使えます。
+
+  * `pg_basebackup`など、このドキュメントの手順で作り直します。
+
+  * [`pg_rewind`][postgresql-pg-rewind]を使い、`standby.signal`付きで起動します。
+
+    * これにはPGroonga 4.1.1以降が必要です。最後の共通のチェックポイントのあとに、PGroonga 4.1.0以前が書いたPGroongaのWALが古いプライマリーにあると`pg_rewind`は失敗します。PGroongaを4.1.1以降にアップグレードしても失敗します。その場合は作り直してください。
+
+  * 昇格したスタンバイが昇格前に古いプライマリーのWALをすべて受け取っていた場合は、`pg_rewind`を使わずに`standby.signal`付きで起動します。たとえば、スタンバイがすべてのWALを受け取ったあとに古いプライマリーがクラッシュした場合です。
+
+    * これにはPGroonga 4.1.1以降が必要です。
+
+ポイントインタイムリカバリー（PITR）など、`recovery.signal`を使ったアーカイブリカバリーも使えます。PGroongaのインデックスもリカバリーされます。これにはPGroonga 4.1.1以降が必要です。
+
 [crash-safe]:crash-safe.html
 
 [enable-wal-resource-manager]:parameters/enable-wal-resource-manager.html
@@ -448,6 +487,8 @@ SELECT title FROM entries WHERE title &@~ 'replication';
 [pgroonga-wal-resource-manager-groonga-wal-files]:modules/pgroonga-wal-resource-manager.html#groonga-wal-files-in-primary-without-crash-safer
 
 [postgresql-custom-wal-resource-managers]:{{ site.postgresql_doc_base_url.ja }}/custom-rmgr.html
+
+[postgresql-pg-rewind]:{{ site.postgresql_doc_base_url.ja }}/app-pgrewind.html
 
 [postgresql-replication]:{{ site.postgresql_doc_base_url.ja }}/runtime-config-replication.html
 

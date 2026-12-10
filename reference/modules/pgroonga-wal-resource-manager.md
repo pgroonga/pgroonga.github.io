@@ -41,11 +41,13 @@ pgroonga.enable_wal_resource_manager = yes
 
   * The WAL size suppression effect, which is one of the advantages of this module, will no longer be available
 
-* If you enable this module, do not enable [crash-safer][pgroonga-crash-safer] in standby
+* If you enable this module, do not enable [crash-safer][pgroonga-crash-safer] in standby with PGroonga 4.1.0 or earlier
 
   * In standby, this module recovers
 
   * Primary does not recover, so if you want to make it crash-safe, you must enable [crash-safer][pgroonga-crash-safer]
+
+  * You can enable [crash-safer][pgroonga-crash-safer] in standby with PGroonga 4.1.1 or later. It starts working after promotion. See [Promote a standby][streaming-replication-wal-resource-manager-promote] for details.
 
 * If you used this module without [crash-safer][pgroonga-crash-safer] in primary with PGroonga 4.1.0 or earlier, Groonga's WAL files remain in primary
 
@@ -112,3 +114,5 @@ You must remove them before you enable [`pgroonga_crash_safer` module][pgroonga-
 [postgresql-shared-preload-libraries]:{{ site.postgresql_doc_base_url.en }}/runtime-config-client.html#GUC-SHARED-PRELOAD-LIBRARIES
 
 [streaming-replication-wal-resource-manager]:../streaming-replication-wal-resource-manager.html
+
+[streaming-replication-wal-resource-manager-promote]:../streaming-replication-wal-resource-manager.html#promote

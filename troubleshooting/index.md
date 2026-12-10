@@ -76,3 +76,30 @@ EXPLAIN ANALYZE SELECT * FROM memos WHERE content &@~ 'PostgreSQL';
 
 </details>
 
+## Q: I get an `object isn't found` error in a database created by `CREATE DATABASE ... TEMPLATE`. {#create-database-template}
+
+A: Use `STRATEGY FILE_COPY` for `CREATE DATABASE` when the template database has PGroonga indexes.
+
+Since PostgreSQL 15, `CREATE DATABASE` uses `STRATEGY WAL_LOG` by default. `WAL_LOG` copies only PostgreSQL's files. It doesn't copy PGroonga's data. So PGroonga indexes in the new database are broken and searches report an error like the following:
+
+```text
+ERROR:  pgroonga: PGrnLookupWithSize: object isn't found: <Sources16930>
+```
+
+`STRATEGY FILE_COPY` copies all files in the template database including PGroonga's data:
+
+```sql
+CREATE DATABASE new_database TEMPLATE template_database STRATEGY FILE_COPY;
+```
+
+You can fix broken PGroonga indexes in the new database by `REINDEX`:
+
+```sql
+REINDEX INDEX pgroonga_index;
+```
+
+Only [`pgroonga.enable_wal` parameter][enable-wal] without [crash safe][crash-safe] works with `STRATEGY WAL_LOG` because PGroonga's WAL is stored in PostgreSQL's files. But we recommend `STRATEGY FILE_COPY` because it works with all configurations.
+
+[enable-wal]:../reference/parameters/enable-wal.html
+
+[crash-safe]:../reference/crash-safe.html

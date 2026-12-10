@@ -5,6 +5,178 @@ upper_level: ../
 
 # おしらせ
 
+## 4.1.1: 2026-12-10 {#version-4-1-1}
+
+### 改良
+
+#### PostgreSQL 19に対応
+
+PostgreSQL 19で動作するようになりました。PostgreSQL 19向けのパッケージを以下のプラットフォームで提供しました。
+
+  * Debian GNU/Linux trixie (amd64/arm64): `postgresql-19-pgdg-pgroonga`
+  * Ubuntu jammy, noble and resolute (amd64/arm64): `postgresql-19-pgdg-pgroonga`
+  * AlmaLinux 9 and 10: `postgresql19-pgdg-pgroonga`
+
+これらのパッケージ名でインストールしてください。PostgreSQL 19向けパッケージはPGDGパッケージのみとなります。PostgreSQL 19はDebianとUbuntuの公式リポジトリでまだパッケージ化されていないためです。
+
+#### `pgroonga.enable_plugins` を追加
+
+[GH-1048](https://github.com/pgroonga/pgroonga/issues/1048)[touhoku-japanさんの報告]
+
+`pgroonga.enable_plugins` は `plugins` インデックスオプションを使えるかどうかを制御する新しく追加されたブール型パラメーターです。Groongaのプラグインは任意のコードを実行できるため、マルチテナントサービスの管理者はこのパラメーターを使って非スーパーユーザーが `plugins` インデックスオプションを使うことを禁止できます。
+
+後方互換性のため既定値は `on` です。`off` の場合、`CREATE INDEX ... WITH (plugins = '...')` と `ALTER INDEX ... SET (plugins = '...')` はエラーになります。`PGC_SUSET` のパラメーターなので変更できるのはスーパーユーザーのみです。すでに `plugins` オプションを使っているインデックスは `off` でもそのまま動作し、`REINDEX` で再作成することもできます。
+
+このパラメーターは `pgroonga_command('plugin_register ...')` を制限しないことに注意してください。これを制限するには `pgroonga_command()` に対して `REVOKE EXECUTE` を実行してください。
+
+#### `pgroonga_wal_resource_manager` を使うスタンバイサーバーで `pgroonga_crash_safer` をサポート
+
+以前は `pgroonga_wal_resource_manager` を使っているスタンバイサーバーで `pgroonga_crash_safer` を使うことは想定されていませんでした。このため、プライマリーとスタンバイで設定ファイルの値を変える必要がありました。
+
+今回の変更で、`pgroonga_wal_resource_manager` を使っているスタンバイサーバーで、`pgroonga_crash_safer` が有効でも問題が発生しないよう変更したため、プライマリーとスタンバイで以下のように同じ設定を使えるようになりました。
+
+```text
+shared_preload_libraries = 'pgroonga_wal_resource_manager,pgroonga_crash_safer'
+pgroonga.enable_wal_resource_manager = on
+pgroonga.enable_crash_safe = on
+```
+
+#### `pgroonga_wal_resource_manager` で `pg_rewind` をサポート
+
+以前は最終共通チェックポイント以降にPGroongaのインデックスが更新されていた場合、`pg_rewind` が失敗していました。
+
+```text
+pg_rewind: error: WAL record modifies a relation, but record type is not recognized: lsn: 0/30333F0, rmid: 138, rmgr: custom, info: 11
+```
+
+この修正により、最終共通チェックポイント以降にPGroongaのインデックスが更新されていた場合でも `pg_rewind` が失敗しなくなりました。
+
+#### B-tree互換の比較条件で0ではないコストを使うように改善
+
+[GH-1053](https://github.com/pgroonga/pgroonga/pull/1053)[Kuniharu AKAHANEさんの修正]
+
+以前は、PostgreSQLはPGroongaインデックスのコストを常に0として見積もっていました。そのため、generic planで `WHERE id = $1` や `WHERE id IN (...)` のように比較演算子だけを使うクエリでは、主キーのようなB-treeインデックスよりも常にPGroongaインデックスが優先されていました。
+
+このリリースから、インデックスパスがB-tree互換の演算子（`<`、`<=`、`=`、`>=`、`>`）だけを含む場合は非ゼロのコストとPostgreSQLの統計情報を使うようになりました。`&@~` のようなPGroonga固有の演算子は今まで通りコスト0を返します。
+
+```sql
+PREPARE pk_lookup(bigint) AS SELECT * FROM items WHERE id = $1;
+SET plan_cache_mode = force_generic_plan;
+EXPLAIN EXECUTE pk_lookup(6);
+-- Before: Index Scan using items_pgroonga_idx
+-- After:  Index Scan using items_pkey
+```
+
+これにより、主キー検索のようにPGroongaを必要としないクエリで、PGroongaインデックスを強制的に使われることがなくなりました。
+
+#### 言語モデルのライブラリを遅延して読み込むように改善
+
+`_PG_init()` でllama.cppを初期化しすべてのggmlバックエンドを読み込むことをやめました。`pgroonga_language_model_vectorize()` の実行、`model` インデックスオプションの検証、セマンティック検索のオプション解決のように必要なときだけ言語モデルのローダーを開きます。これにより新しい接続での `LOAD 'pgroonga'` が速くなります：
+
+| Groonga                   | Before          | After           |
+| ------------------------- | --------------- | --------------- |
+| Bundled llama.cpp (main)  | 16.1ms - 16.6ms | 10.3ms - 10.6ms |
+| System llama.cpp (Debian) | 37.1ms - 37.5ms | 28.5ms - 28.9ms |
+
+#### `pgroonga_wal_resource_manager` でスタンバイサーバーでのPGroongaのWALの適用を高速化
+
+以前はstartupプロセスは各WALレコードの適用後に開いているGroongaのデータベース全体をロック付きでflushしていました。これは多くのオブジェクトが同期され、ロックされたオブジェクトが2回同期されるため遅くなっていました。
+
+リカバリ中にGroongaのデータベースを変更するのはstartupプロセスだけです。そのためロックなしのflushは安全で、変更されたテーブルとそれに依存するオブジェクト（カラム、インデックスカラム、辞書）だけをflushすれば大丈夫です。
+
+ext4（NVMe）でのベンチマーク結果を次に示します。スタンバイサーバーで `INSERT` レコードを適用する時間です。挿入した各行はインデックスごとにWALレコードを作ります。時間は2回の平均です：
+
+| Rows   | Indexes |  Before |  After |
+| -----: | ------: | ------: | -----: |
+| 10,000 |       1 |   86.5s |  40.7s |
+|  4,000 |       5 |  276.1s |  78.1s |
+
+### 修正
+
+#### `pgroonga_crash_safer` を使うとPGroongaを使う操作が応答しなくなることがある問題を修正
+
+PGroongaを使う操作がフラッシュプロセスを無限に待ち続け、クライアントに応答が返らないことがありました。発生したのは次の場合です:
+
+  * PostgreSQLの起動直後やデータベースを作成した直後のように、まだフラッシュプロセスがないデータベースで複数の接続が同時にPGroongaを使った
+  * `DROP DATABASE` の後に作成したデータベースでPGroongaを使った
+  * `max_worker_processes` が小さすぎてフラッシュプロセスを起動できなかった
+
+最初の2つはフラッシュプロセスが正しく起動されるようになりました。最後の場合は、無限に待つ代わりに失敗が報告されるようになりました。
+
+最後のケースでは、バックグラウンドワーカーのスロットが空くと新しい接続は成功します。なお、これらの問題はPGroongaを使用しない操作では発生しません。
+
+#### PostgreSQL起動直後の最初のPGroongaの利用が失敗することがある問題を修正
+
+この問題は、`pgroonga_crash_safer` を使っていないユーザーは影響を受けません。
+
+PostgreSQLは `pgroonga_crash_safer` のメインプロセスを起動すると同時に、接続の受け入れを開始します。メインプロセスが自身のPIDを登録する前にバックエンドがPGroongaを使うと、以下のエラーが発生していました。
+
+```text
+ERROR:  pgroonga: pgroonga_crash_safer process doesn't exist: shared_preload_libraries may not include pgroonga_crash_safer
+```
+
+これは、通常の起動時およびクラッシュ後の再起動時の両方で発生していました。ただし、メインプロセスが起動中のごく短い期間のみ発生するもので、メインプロセスの起動が完了したあとにPGroongaを再び使えば成功していました。
+
+#### `pgroonga_crash_safer` により中断されたREINDEXが再実行されない問題を修正
+
+`pgroonga_crash_safer` がPGroongaのインデックスを再構築している最中に、クラッシュまたは `pg_ctl stop -m immediate` でPostgreSQLが停止すると、次回起動後に検索が"object isn't found"エラーで失敗していました。中断された再構築は、次回起動時に再度実行されるようになりました。
+
+#### `pgroonga_crash_safer` がスタンバイサーバーでREINDEXを試す問題を修正
+
+`pgroonga.enable_wal` が有効なスタンバイサーバーで、`pgroonga_crash_safer` はGroongaのデータベースを開けないときにすべてのPGroongaのインデックスを再構築しようとしていました。しかし、スタンバイサーバーではこの再構築は常に失敗していました:
+
+```text
+ERROR:  cannot execute REINDEX during recovery
+```
+
+再構築が失敗した場合でも、`pgroonga_crash_safer` は「reindexed」とログに出力していました。
+
+スタンバイサーバーでは、PGroongaのWALを適用することでGroongaのデータベースを復旧できるため、インデックスの再構築は不要ですし、スタンバイでは再構築を実行できないため、これをやめました。
+
+#### GroongaのWALが増え続ける問題を修正
+
+GroongaのWAL（`pgrn*.wal`）は減らずに増え続けていました。発生したのは次の場合です:
+
+  * `pgroonga_crash_safer` と `pgroonga.enable_wal_resource_manager` を使っているとき
+    サーバー起動後にPGroongaを使い始めたデータベースで発生します。この場合は、PostgreSQLの次回再起動時に不要なはずのPGroongaのインデックスの再構築も必ず発生していました。
+
+  * `pgroonga.enable_wal_resource_manager` が有効で `pgroonga.enable_crash_safe` が無効なとき
+    `pgrn*.wal` をフラッシュして削除するものが存在しないため、`pgrn*.wal`が削除されずに増え続けていました。今回の修正でこのケースでは`pgrn*.wal`を書き込まないようにしました。
+
+なお、すでに存在している古い `pgrn*.wal` ファイルはこの修正では削除されません。`pgroonga_crash_safer` を有効にする前にPostgreSQLを正常に停止してこれらを削除してください。
+
+#### アーカイブログリカバリでPGroongaのWALレコードが適用されない問題を修正
+
+この問題は、`pgroonga_wal_resource_manager` を使っていないユーザーは影響を受けません。
+
+`recovery.signal` を使ったPITRのようなアーカイブログリカバリではベースバックアップ以降の変更がPGroongaのインデックスに適用されませんでした。たとえばベースバックアップの後に作成したPGroongaのインデックスは使えず、検索が"object isn't found"エラーで失敗していました。クラッシュしたprimaryを `standby.signal` で起動したときにstartupプロセスでクラッシュする問題も合わせて修正しました。
+
+#### `pgroonga_standby_maintainer` が `SIGTERM` で終了しないことがある問題を修正
+
+スタンバイサーバーが正しく停止できないことがありました。
+
+#### スタンバイサーバーの停止時に `pgroonga_wal_resource_manager` がGroongaをファイナライズしない問題を修正
+
+startupプロセスはGroongaのデータベースをクローズせずに終了していました。そのため、Groongaのデータベースは異常終了した状態になっていました。
+
+#### 高速シャットダウンが `pgroonga_crash_safer` によるREINDEXの終了を待ってしまう問題を修正
+
+高速シャットダウン（`pg_ctl stop -m fast`）は `pgroonga_crash_safer` によるインデックスの再構築の終了を待っていました。たとえば、200,000件のレコードを持つ4つのテーブルを再構築している最中の停止には3.1秒かかっていました。再構築を割り込んで中断するようにしたため、同じ停止は70ミリ秒になりました。
+
+#### [macOS] `pgroonga_crash_safer` 関連の機能を使うとPGroongaがクラッシュすることがある問題を修正
+
+macOSではシンボル解決の問題によりPGroongaが誤った関数を呼び出しており、クラッシュすることがありました。
+
+#### `pgroonga_query_extract_keywords()` がインデックス名の後のごみデータを読むことがある問題を修正
+
+インデックス名の引数の末尾を超えて読み取り、インデックス名が壊れることがありました。
+
+### 感謝
+
+- Kuniharu AKAHANEさん
+
+- touhoku-japanさん
+
 ## 4.1.0: 2026-10-09 {#version-4-1-0}
 
 ### 改良

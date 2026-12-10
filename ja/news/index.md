@@ -137,10 +137,13 @@ ERROR:  cannot execute REINDEX during recovery
 
 GroongaのWAL（`pgrn*.wal`）は減らずに増え続けていました。発生したのは次の場合です:
 
-  * `pgroonga_crash_safer` と `pgroonga.enable_wal_resource_manager` を使っているとき、サーバー起動後にPGroongaを使い始めたデータベースで発生した。この場合は、PostgreSQLの次回再起動時に不要なはずのPGroongaのインデックスの再構築も必ず発生した
-  * `pgroonga.enable_wal_resource_manager` が有効で `pgroonga.enable_crash_safe` が無効なとき、`pgrn*.wal` をフラッシュして削除するものが存在しなかった
+  * `pgroonga_crash_safer` と `pgroonga.enable_wal_resource_manager` を使っているとき
+    サーバー起動後にPGroongaを使い始めたデータベースで発生します。この場合は、PostgreSQLの次回再起動時に不要なはずのPGroongaのインデックスの再構築も必ず発生していました。
 
-どちらも `pgrn*.wal` をフラッシュして削除するようにしました。なお、すでに存在している古い `pgrn*.wal` ファイルはこの修正では削除されません。`pgroonga_crash_safer` を有効にする前にPostgreSQLを正常に停止してこれらを削除してください。
+  * `pgroonga.enable_wal_resource_manager` が有効で `pgroonga.enable_crash_safe` が無効なとき
+    `pgrn*.wal` をフラッシュして削除するものが存在しないため、`pgrn*.wal`が削除されずに増え続けていました。今回の修正でこのケースでは`pgrn*.wal`を書き込まないようにしました。
+
+なお、すでに存在している古い `pgrn*.wal` ファイルはこの修正では削除されません。`pgroonga_crash_safer` を有効にする前にPostgreSQLを正常に停止してこれらを削除してください。
 
 #### アーカイブログリカバリでPGroongaのWALレコードが適用されない問題を修正
 

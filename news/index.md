@@ -165,10 +165,14 @@ Rebuilding indexes isn't needed and can't be done on standby. So we stopped doin
 Groonga's WAL (`pgrn*.wal`) kept growing.
 It happened when:
 
-  * `pgroonga_crash_safer` and `pgroonga.enable_wal_resource_manager` are used and a database starts using PGroonga after server start. PGroonga indexes that didn't need to be rebuilt were also always rebuilt on the next PostgreSQL restart in this case
-  * `pgroonga.enable_wal_resource_manager` is enabled and `pgroonga.enable_crash_safe` is disabled. Nobody flushed and removed `pgrn*.wal`
+  * `pgroonga_crash_safer` and `pgroonga.enable_wal_resource_manager` are used
+    It happened for a database that starts using PGroonga after server start.
+    PGroonga indexes that didn't need to be rebuilt were also always rebuilt on the next PostgreSQL restart.
 
-`pgrn*.wal` is flushed and removed correctly in both cases now.
+  * `pgroonga.enable_wal_resource_manager` is enabled and `pgroonga.enable_crash_safe` is disabled
+    Nobody flushed and removed `pgrn*.wal`, so `pgrn*.wal` kept growing.
+    With this fix, `pgrn*.wal` isn't written at all in this case.
+
 Note that existing stale `pgrn*.wal` files aren't removed by this fix.
 Stop PostgreSQL normally and remove them before enabling `pgroonga_crash_safer`.
 

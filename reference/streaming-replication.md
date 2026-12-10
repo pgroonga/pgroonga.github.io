@@ -8,6 +8,8 @@ PGroonga supports PostgreSQL built-in [WAL based streaming replication][postgres
 
 If you're using PGroonga 3.2.1 or later and PostgreSQL 15 or later, [streaming replication by WAL resource manager][streaming-replication-wal-resource-manager] is recommended.
 
+See [Migrate from `pgroonga.enable_wal`][streaming-replication-wal-resource-manager-migrate-from-enable-wal] for how to migrate to [streaming replication by WAL resource manager][streaming-replication-wal-resource-manager].
+
 PGroonga's WAL send to standby server from primary server as below.
 
 ```mermaid
@@ -456,3 +458,5 @@ SELECT title FROM entries WHERE title &@~ 'replication';
 [pgroonga-crash-safer]:modules/pgroonga-crash-safer.html
 
 [postgresql-shared-preload-libraries]:{{ site.postgresql_doc_base_url.en }}/runtime-config-client.html#GUC-SHARED-PRELOAD-LIBRARIES
+
+[streaming-replication-wal-resource-manager-migrate-from-enable-wal]:streaming-replication-wal-resource-manager.html#migrate-from-enable-wal

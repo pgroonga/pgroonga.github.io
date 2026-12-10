@@ -476,11 +476,47 @@ pgroonga.enable_crash_safe = on
 
 ポイントインタイムリカバリー（PITR）など、`recovery.signal`を使ったアーカイブリカバリーも使えます。PGroongaのインデックスもリカバリーされます。これにはPGroonga 4.1.1以降が必要です。
 
+## `pgroonga.enable_wal`からの移行 {#migrate-from-enable-wal}
+
+[`pgroonga.enable_wal`を使ったストリーミングレプリケーション][streaming-replication]を使っている場合は、次の手順でWALリソースマネージャーに移行できます。
+
+  1. 最後の手順まで、プライマリーでPGroongaのインデックスを使っているテーブルを変更しないようにします。
+
+  2. スタンバイがすべてのWALを適用するのを待ちます。それから、スタンバイでPGroongaを使っているデータベースごとに[`SELECT pgroonga_wal_apply();`][pgroonga-wal-apply]を実行します。これでスタンバイでPGroongaのWALがすべて適用されます。
+
+  3. スタンバイの設定を変更して再起動します。
+
+     * [`shared_preload_libraries`パラメーター][postgresql-shared-preload-libraries]に`pgroonga_wal_resource_manager`を追加します。
+
+     * [`shared_preload_libraries`パラメーター][postgresql-shared-preload-libraries]から`pgroonga_standby_maintainer`と`pgroonga_wal_applier`を削除します。
+
+     * PGroonga 4.1.0以前では[`shared_preload_libraries`パラメーター][postgresql-shared-preload-libraries]から`pgroonga_crash_safer`を削除します。PGroonga 4.1.1以降では残したままにできます。
+
+     * `pgroonga.enable_wal = on`を削除します。
+
+  4. プライマリーの設定を変更して再起動します。
+
+     * [`shared_preload_libraries`パラメーター][postgresql-shared-preload-libraries]に`pgroonga_wal_resource_manager`を追加します。
+
+     * `pgroonga.enable_wal_resource_manager = on`を追加します。
+
+     * `pgroonga.enable_wal = on`と`pgroonga.max_wal_size`を削除します。
+
+  5. プライマリーでPGroongaのインデックスを使っているテーブルの変更を再開します。
+
+手順2を省略すると、スタンバイのPGroongaのインデックスが壊れることがあります。たとえば、スタンバイでの検索結果から行が漏れたり、スタンバイが`object isn't found`エラーで停止したりします。
+
+手順2と3の代わりにスタンバイを作り直すこともできます。手順4のようにプライマリーの設定を変更し、このドキュメントの[プライマリーでだけPGroonga関連のデータをフラッシュする](#flush-pgroonga-data-primary)以降の手順でスタンバイを作り直します。
+
+`pgroonga.enable_wal`を使わずにスタンバイを運用していて、PGroongaのインデックスがあるプライマリーでWALリソースマネージャーを有効にすると、スタンバイのPGroongaのインデックスが壊れます。たとえば、スタンバイでの検索結果から行が漏れたり、スタンバイが`object isn't found`エラーで停止したりします。このドキュメントの[プライマリーでだけPGroonga関連のデータをフラッシュする](#flush-pgroonga-data-primary)以降の手順でスタンバイを作り直してください。または、WALリソースマネージャーを有効にしたあと、PGroongaのインデックスを使っているテーブルを変更する前に、プライマリーですべてのPGroongaのインデックスを`REINDEX`してください。
+
 [crash-safe]:crash-safe.html
 
 [enable-wal-resource-manager]:parameters/enable-wal-resource-manager.html
 
 [pgroonga-crash-safer]:modules/pgroonga-crash-safer.html
+
+[pgroonga-wal-apply]:functions/pgroonga-wal-apply.html
 
 [pgroonga-wal-resource-manager]:modules/pgroonga-wal-resource-manager.html
 
@@ -497,3 +533,5 @@ pgroonga.enable_crash_safe = on
 [postgresql-shared-preload-libraries]:{{ site.postgresql_doc_base_url.ja }}/runtime-config-client.html#GUC-SHARED-PRELOAD-LIBRARIES
 
 [postgresql-wal]:{{ site.postgresql_doc_base_url.ja }}/warm-standby.html
+
+[streaming-replication]:streaming-replication.html

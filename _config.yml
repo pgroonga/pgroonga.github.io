@@ -4,22 +4,21 @@ highlighter: rouge
 pgroonga_version: 4.1.1
 pgroonga_release_date: 2026-12-10
 postgresql_doc_base_url:
-  en: https://www.postgresql.org/docs/17
-  ja: https://www.postgresql.jp/document/16/html
+  en: https://www.postgresql.org/docs/19
+  ja: https://www.postgresql.jp/document/18/html
 windows_postgresql_versions:
-  - 12
-  - 13
   - 14
   - 15
   - 16
   - 17
   - 18
-latest_postgresql_version: 18
+  - 19
+latest_postgresql_version: 19
 # This must be synchronized with PGSQL_DEFAULT in
 # https://github.com/freebsd/freebsd-ports/blob/main/Mk/bsd.default-versions.mk
 # .
-freebsd_postgresql_version: 17
-development_postgresql_version: 18.0
+freebsd_postgresql_version: 18
+development_postgresql_version: 19.0
 exclude:
   - "Gemfile"
   - "Gemfile.lock"

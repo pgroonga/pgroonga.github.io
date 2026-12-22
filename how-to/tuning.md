@@ -18,14 +18,27 @@ When you are inserting or updating huge amout of data using PGroonga, you might 
 SQLSTATE[58000]: <<Unknown error>>: 7 ERROR:  pgroonga: [insert] failed to set column value: system call error: Too many open files: [io][open] failed to open path: <base/121469/pgrn.00001C4>
 ```
 
-PostgreSQL process that uses PGroonga needs to open many files but your system preferences are not allowing it. In order to solve this, you need to create a configuration file `/etc/security/limits.d/postgresql.conf` with the following content:
+PostgreSQL process that uses PGroonga needs to open many files but your system preferences are not allowing it.
+
+You need to increase the max number of open files per process. You also need to increase it on standbys and on instances for point-in-time recovery. The process that replays PGroonga's WAL keeps all Groonga objects that are used in the WAL open.
+
+If you start PostgreSQL by systemd such as PostgreSQL packages provided by PostgreSQL Global Development Group, you need to set `LimitNOFILE` of the service. `/etc/security/limits.d/` isn't used for systemd services. Run `sudo systemctl edit postgresql@{{ site.latest_postgresql_version }}-main` on Debian and Ubuntu or `sudo systemctl edit postgresql-{{ site.latest_postgresql_version }}` on AlmaLinux and add the following content:
+
+```ini
+[Service]
+LimitNOFILE=65535
+```
+
+Then restart PostgreSQL.
+
+If you don't use systemd, you need to create a configuration file `/etc/security/limits.d/postgresql.conf` with the following content:
 
 ```vim
 postgres soft nofile 65535
 postgres hard nofile 65535
 ```
 
-In this example, one PostgreSQL process can open up to 65535 files.
+In this example, one PostgreSQL process can open up to 65535 files. You can confirm it by `Max open files` in `/proc/${PID}/limits`. `${PID}` is the first line of `postmaster.pid` in the data directory.
 
 To calculate how many open files are sufficient, please refer to [Groonga: Turning: The max number of open files per process][groonga-tuning-nofile]
 

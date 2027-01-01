@@ -20,7 +20,7 @@ Here are supported Ubuntu versions:
 
 You can use the following instruction to install PGroonga for system PostgreSQL on Ubuntu.
 
-If you're using Ubuntu 22.04, install `postgresql-14-pgroonga` package:
+If you're using Ubuntu 22.04, use [the official PostgreSQL](#install-for-official-postgresql) instead. PGroonga doesn't support PostgreSQL 14, which is the system PostgreSQL on Ubuntu 22.04.
 
 If you're using Ubuntu 24.04, install `postgresql-16-pgroonga` package:
 
@@ -32,8 +32,6 @@ $ wget https://packages.groonga.org/ubuntu/groonga-apt-source-latest-$(lsb_relea
 $ sudo apt install -y -V ./groonga-apt-source-latest-$(lsb_release --codename --short).deb
 $ rm -f groonga-apt-source-latest-$(lsb_release --codename --short).deb
 $ sudo apt update
-Ubuntu 22.04:
-$ sudo apt install -y -V postgresql-14-pgroonga
 Ubuntu 24.04:
 $ sudo apt install -y -V postgresql-16-pgroonga
 Ubuntu 26.04:

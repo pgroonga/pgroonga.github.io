@@ -11,13 +11,11 @@ There are separated documents for these platforms. And there is a document for b
 
 Here are supported PostgreSQL versions:
 
-  * 12
-  * 13
-  * 14
   * 15
   * 16
   * 17
   * 18
+  * 19
 
 If your PostgreSQL is older than them, you need to upgrade your PostgreSQL before you install PGroonga.
 

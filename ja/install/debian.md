@@ -42,8 +42,6 @@ Or
 $ sudo apt install -y -V postgresql-16-pgdg-pgroonga
 Or
 $ sudo apt install -y -V postgresql-15-pgdg-pgroonga
-Or
-$ sudo apt install -y -V postgresql-14-pgdg-pgroonga
 ```
 
 [MeCab](http://taku910.github.io/mecab/)ベースのトークナイザーを使いたい場合は、`groonga-tokenizer-mecab`パッケージもインストールする必要があります。

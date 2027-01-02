@@ -7,7 +7,6 @@ postgresql_doc_base_url:
   en: https://www.postgresql.org/docs/19
   ja: https://www.postgresql.jp/document/18/html
 windows_postgresql_versions:
-  - 14
   - 15
   - 16
   - 17

@@ -42,8 +42,6 @@ Or
 $ sudo apt install -y -V postgresql-16-pgdg-pgroonga
 Or
 $ sudo apt install -y -V postgresql-15-pgdg-pgroonga
-Or
-$ sudo apt install -y -V postgresql-14-pgdg-pgroonga
 ```
 
 If you want to use [MeCab](http://taku910.github.io/mecab/) based tokenizer, you also need to install `groonga-tokenizer-mecab` package:
